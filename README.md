@@ -13,6 +13,7 @@ A single-file, zero-dependency, offline-capable workbench for managing PhD cold-
 - **学校一键屏蔽** — 不喜欢的学校点 🚫 直接从所有名单隐藏（按标准校名匹配，同校的院系变体一网打尽）；🚫 开关可复查恢复
 - **单卡隐藏** — 不想再看到的 PI 点 ✕ 隐藏
 - **三层持久化** — 所有个人编辑（星标/状态/备注/屏蔽）存 `data/tracking.json`：浏览器 localStorage 即时生效 → 本地小服务自动落盘 → 重建时嵌入文件，跨浏览器/跨机器不丢
+- **📥 一键导入 CSV** — 工具栏按钮选文件即可：经本地服务打开时自动存入 `data/`、自动重建、自动刷新（持久）；file:// 打开则为本次会话临时导入
 - **表格模式** — 精选默认列 + 列选择器；全文搜索；facet 侧栏；一键复制筛选结果邮箱（贴 BCC）；翻译模式
 
 ## 快速开始 / Quick start
@@ -51,7 +52,7 @@ python3 scripts/serve_viewer.py     # → http://localhost:8017
 
 ```bash
 npm i puppeteer-core   # 唯一的测试依赖（需要本机 Chrome）
-node scripts/viewer_e2e.js    # ~50 条端到端断言（针对自带示例数据）
+node scripts/viewer_e2e.js    # 54 条端到端断言（针对自带示例数据）
 node scripts/viewer_shots.js  # 三张截图
 ```
 

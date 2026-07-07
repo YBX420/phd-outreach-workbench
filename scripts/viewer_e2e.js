@@ -217,7 +217,24 @@ function ok(name, cond, extra = '') {
   ok('status noopen persisted to disk', Object.values(track4).some(v => v.status === 'noopen'));
   await page.keyboard.press('Escape');
 
-  console.log('--- 12. file:// fallback (double-click mode) ---');
+  console.log('--- 12. CSV import button (server mode: persist + rebuild + reload) ---');
+  const importCsv = `${require('os').tmpdir()}/e2e_import_probe.csv`;
+  fs.writeFileSync(importCsv, 'institution,advisor,region,email\nTest University,"Zed Probe, Professor",Europe,zed@example.edu\n');
+  const fileInput = await page.$('#csvfile');
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'load', timeout: 20000 }),
+    fileInput.uploadFile(importCsv),
+  ]);
+  await new Promise(r => setTimeout(r, 600));
+  ok('imported csv appears as a tab', await page.evaluate(() =>
+    [...document.querySelectorAll('.dstab')].some(b => b.title === 'e2e_import_probe.csv')));
+  ok('csv saved into data/', fs.existsSync(`${ROOT}/data/e2e_import_probe.csv`));
+  ok('rebuilt viewer embeds it', fs.readFileSync(`${ROOT}/phd_viewer.html`, 'utf8').includes('e2e_import_probe.csv'));
+  // cleanup: drop the probe and rebuild so the repo is left untouched
+  fs.unlinkSync(`${ROOT}/data/e2e_import_probe.csv`);
+  require('child_process').execSync(`python3 "${ROOT}/scripts/build_viewer.py"`);
+
+  console.log('--- 13. file:// fallback (double-click mode) ---');
   const page2 = await browser.newPage();
   await page2.goto(`file://${ROOT.replace(/ /g, '%20')}/phd_viewer.html`, { waitUntil: 'load' });
   await new Promise(r => setTimeout(r, 700));

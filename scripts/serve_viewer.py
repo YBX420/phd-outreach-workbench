@@ -50,6 +50,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if self.path == "/api/import":
+            self._import_csv()
+            return
         if self.path != "/api/tracking":
             self.send_error(404)
             return
@@ -66,6 +69,34 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             json.dump(parsed, f, ensure_ascii=False, indent=1, sort_keys=True)
             f.write("\n")
         os.replace(tmp, TRACKING)
+        self._send_body(b'"ok"')
+
+    def _import_csv(self):
+        """Save an uploaded CSV into data/ and rebuild the viewer (📥 导入 button)."""
+        import subprocess, sys as _sys
+        n = int(self.headers.get("Content-Length", 0))
+        try:
+            req = json.loads(self.rfile.read(n))
+            name = os.path.basename(str(req["name"]))
+            content = str(req["content"])
+            if not name.lower().endswith(".csv") or len(name) < 5:
+                raise ValueError(name)
+        except Exception:
+            self.send_error(400, "bad import request")
+            return
+        dest = os.path.join(ROOT, "data", name)
+        if os.path.exists(dest) and not req.get("overwrite"):
+            self.send_error(409, "exists")
+            return
+        tmp = dest + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(tmp, dest)
+        build = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_viewer.py")
+        r = subprocess.run([_sys.executable, build], capture_output=True, text=True)
+        if r.returncode:
+            self.send_error(500, "rebuild failed: " + r.stderr[-200:])
+            return
         self._send_body(b'"ok"')
 
     def log_message(self, fmt, *args):  # keep the terminal quiet except errors

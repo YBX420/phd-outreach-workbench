@@ -155,6 +155,7 @@
   .tbox{margin-top:6px;padding:6px 10px;background:#12271c;border-left:3px solid var(--good);border-radius:5px;color:#bfe9d2;white-space:pre-wrap;font-size:12.5px}
   .tpop{position:absolute;z-index:60;max-width:340px;background:#12271c;border:1px solid var(--good);color:#cdeede;padding:9px 12px;border-radius:var(--r);font-size:12.5px;box-shadow:0 8px 30px rgba(0,0,0,.6);white-space:pre-wrap;cursor:pointer;line-height:1.55}
   body.tmode #tablewrap td{cursor:help}
+  .hidefile{display:none}
   #kbdhint{position:fixed;bottom:10px;right:14px;z-index:41;color:var(--mut2);font-size:11px;background:var(--panel);border:1px solid var(--line);
     border-radius:20px;padding:3px 12px;opacity:0;transition:opacity .2s;pointer-events:none}
   body.dopen #kbdhint{opacity:1}
@@ -179,6 +180,7 @@
   <button id="export">导出 CSV</button>
   <button id="tmode" title="表格模式下点单元格弹出译文">🌐</button>
   <button id="blockedbtn" title="被屏蔽学校的 PI 默认隐藏；点击临时显示它们">🚫 0</button>
+  <button id="importbtn" title="导入 CSV：经 serve_viewer 打开时存入 data/ 并自动重建（持久）；file:// 打开则仅本次会话">📥 导入</button><input type="file" id="csvfile" class="hidefile" accept=".csv" multiple>
   <button id="clear">清除筛选</button>
 </div>
 <div id="layout">
@@ -739,6 +741,35 @@ async function transPopup(text,e){
 /* ================= toolbar ================= */
 $('#q').oninput=render;
 $('#blockedbtn').onclick=()=>{showBlocked=!showBlocked;render()};
+$('#importbtn').onclick=()=>$('#csvfile').click();
+$('#csvfile').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  if(serverOn){
+    // persistent path: save into data/, server rebuilds phd_viewer.html, reload
+    for(const f of files){
+      const payload={name:f.name,content:await f.text()};
+      let r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      if(r.status===409){
+        if(!confirm(`data/${f.name} 已存在，覆盖？`))continue;
+        r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,overwrite:true})});
+      }
+      if(!r.ok){alert(`导入 ${f.name} 失败: ${await r.text()}`);return;}
+    }
+    location.reload();
+    return;
+  }
+  // file:// fallback: session-only dataset
+  for(const f of files){
+    const p=parseCSV(await f.text());
+    DS[f.name]={cols:p.cols,rawCols:[...p.cols],data:p.data};
+    if(p.cols.includes('advisor'))DS[f.name].cols=[...p.cols,'_status','_sentDate','_note'];
+    applyTracking(DS[f.name]);
+    cur=f.name;
+  }
+  sortCol=null;sel=null;showBlocked=false;closeDrawer();for(const k in active)delete active[k];
+  applyDefaultRegionFocus();build();
+  alert('已导入（仅本次会话，刷新即失）。永久保存：把 CSV 放进 data/ 再跑 build_viewer.py，或改用 serve_viewer.py 打开后再导入。');
+};
 function clearFilters(){for(const k in active)delete active[k];$('#q').value='';buildFacets();render()}
 $('#clear').onclick=clearFilters;
 $('#sideclear').onclick=clearFilters;
