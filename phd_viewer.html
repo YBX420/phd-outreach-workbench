@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhD 套磁工作台</title>
+<style>
+  :root{
+    --bg:#0b0d12;--panel:#12151c;--panel2:#191d26;--panel3:#1f2430;--line:#262b36;--line2:#303747;
+    --fg:#e8eaf0;--mut:#8b94a7;--mut2:#5c6577;--acc:#6ea8ff;--acc-dim:#2b4a7a;--gold:#f5c518;
+    --good:#3fb97f;--warn:#e8a13c;--bad:#e5636a;--purple:#b58cff;
+    --r:10px;--r-sm:7px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:13.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--fg);overflow:hidden}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:var(--line2);border-radius:5px}
+  ::-webkit-scrollbar-track{background:transparent}
+  a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+  button{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:var(--r-sm);border:1px solid var(--line2);
+    background:var(--panel2);color:var(--fg);cursor:pointer;transition:border-color .12s,color .12s,background .12s}
+  button:hover{border-color:var(--acc);color:var(--acc)}
+  button.active{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
+  input,select,textarea{font:inherit;background:var(--panel2);color:var(--fg);border:1px solid var(--line2);border-radius:var(--r-sm);padding:6px 10px;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+
+  /* ===== top bar ===== */
+  #top{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  #top h1{font-size:15px;margin:0 6px 0 0;color:var(--fg);white-space:nowrap;font-weight:700}
+  #top h1 em{color:var(--acc);font-style:normal}
+  #dstabs{display:flex;gap:4px;flex-wrap:wrap}
+  .dstab{padding:5px 11px;border-radius:20px;border:1px solid var(--line2);background:transparent;color:var(--mut);cursor:pointer;font-size:12.5px;white-space:nowrap}
+  .dstab:hover{color:var(--fg);border-color:var(--acc)}
+  .dstab.active{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
+  .dstab small{opacity:.75;margin-left:4px}
+  #sync{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);white-space:nowrap}
+  #sync .dot{width:8px;height:8px;border-radius:50%;background:var(--mut2)}
+  #sync.on .dot{background:var(--good);box-shadow:0 0 6px var(--good)}
+  #sync.on{color:var(--good)}
+
+  /* ===== toolbar ===== */
+  #bar{display:flex;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  #q{flex:1;min-width:200px}
+  #count{color:var(--mut);white-space:nowrap;font-size:12.5px;font-variant-numeric:tabular-nums}
+  #viewtoggle{display:flex;border:1px solid var(--line2);border-radius:var(--r-sm);overflow:hidden}
+  #viewtoggle button{border:0;border-radius:0;padding:6px 12px}
+  #viewtoggle button.active{background:var(--acc);color:#0b0d12}
+
+  /* ===== layout ===== */
+  #layout{display:flex;height:calc(100vh - 96px)}
+  #side{width:250px;flex:0 0 250px;border-right:1px solid var(--line);overflow-y:auto;padding:10px;background:var(--panel)}
+  #content{flex:1;overflow-y:auto;position:relative;background:var(--bg)}
+
+  /* ===== facets ===== */
+  .facet{margin-bottom:8px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel2)}
+  .facet>summary{padding:7px 11px;cursor:pointer;font-weight:600;font-size:12.5px;list-style:none;display:flex;justify-content:space-between;color:var(--fg)}
+  .facet>summary::-webkit-details-marker{display:none}
+  .facet>summary .cnt{color:var(--mut2);font-weight:400}
+  .facet .opts{padding:2px 11px 8px;max-height:190px;overflow-y:auto}
+  .facet label{display:flex;align-items:center;gap:7px;padding:2.5px 0;cursor:pointer;color:var(--mut);font-size:12.5px}
+  .facet label:hover{color:var(--fg)}
+  .facet label input{accent-color:var(--acc)}
+  .facet .cnt{margin-left:auto;color:var(--mut2);font-size:11px;font-variant-numeric:tabular-nums}
+  #sidehead{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 8px;color:var(--mut);font-size:12px}
+  #sidehead a{cursor:pointer;color:var(--mut)}#sidehead a:hover{color:var(--acc)}
+
+  /* ===== pills / badges ===== */
+  .pill{display:inline-block;padding:1px 9px;border-radius:20px;font-size:11px;font-weight:600;line-height:1.7}
+  .t-reach{background:#3a2740;color:#dfa9ff}.t-match{background:#173526;color:#6ee7b0}.t-safety{background:#20304d;color:#9ec1ff}
+  .chip{display:inline-block;padding:1px 8px;border-radius:5px;font-size:11px;background:var(--panel3);color:var(--mut);border:1px solid var(--line)}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:20px;font-size:11px;font-weight:600;border:1px solid transparent}
+  .st-{color:var(--mut2);border-color:var(--line2)}
+  .st-shortlist{background:#1c2c4a;color:#9ec1ff}
+  .st-queued{background:#2c2440;color:#c9a6ff}
+  .st-sent{background:#3a2e14;color:#f0c060}
+  .st-replied{background:#14351f;color:#5fdd9a}
+  .st-rejected{background:#3d1f22;color:#f09098}
+  .st-noopen{background:#33262a;color:#cf8f9b}
+  .st-skip{background:#20242e;color:#6b7383;text-decoration:line-through}
+  .y-yes,.y-page{color:var(--good)}.y-guessed,.y-unclear{color:var(--warn)}.y-no,.y-none{color:var(--bad)}
+
+  /* ===== stars ===== */
+  .stars{display:inline-flex;gap:1px;white-space:nowrap}
+  .star{color:#39404f;cursor:pointer;font-size:15px;line-height:1;user-select:none;transition:transform .08s}
+  .star:hover{color:var(--gold);transform:scale(1.2)}
+  .star.on{color:var(--gold)}
+  .star.lg{font-size:24px}
+  .starlabel{font-size:11px;color:var(--mut2);margin-right:5px}
+
+  /* ===== list view ===== */
+  #list{padding:8px 12px}
+  .card{display:grid;grid-template-columns:minmax(230px,290px) 1fr auto;gap:6px 16px;padding:10px 14px;margin-bottom:7px;
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;transition:border-color .1s,background .1s}
+  .card:hover{border-color:var(--line2);background:var(--panel2)}
+  .card.sel{border-color:var(--acc);background:var(--panel2);box-shadow:0 0 0 1px var(--acc)}
+  .card .who b{font-size:14px}
+  .card .who .inst{color:var(--mut);font-size:12px;margin-top:1px}
+  .card .who .meta{margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+  .card .hook{color:var(--mut);font-size:12.5px;align-self:center;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .right{display:flex;flex-direction:column;align-items:flex-end;gap:5px;justify-content:center;min-width:120px}
+  .card .right .em{font-size:11px;color:var(--mut2)}
+  .card .right .em.has{color:var(--good)}
+  .card .right a{font-size:11.5px}
+  .card.blocked{opacity:.42}
+  .card.blocked .who b{text-decoration:line-through}
+  .blockbtn{font-size:11px;padding:2px 10px}
+  .blockbtn.on{border-color:var(--bad);color:var(--bad)}
+
+  /* ===== table view ===== */
+  #tablewrap{overflow:auto;height:100%}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th{position:sticky;top:0;background:var(--panel2);text-align:left;padding:8px 10px;border-bottom:2px solid var(--line2);cursor:pointer;white-space:nowrap;z-index:2;color:var(--mut);font-size:12px}
+  th:hover{color:var(--acc)}th .ar{color:var(--acc);font-size:10px}
+  td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  tr{cursor:pointer}
+  tr:hover td{background:var(--panel)}
+  tr.sel td{background:#1d2a45}
+  #colpick{position:absolute;right:14px;top:6px;z-index:30;background:var(--panel2);border:1px solid var(--line2);border-radius:var(--r);
+    padding:10px 14px;max-height:70vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.6);display:none;columns:2;column-gap:18px}
+  #colpick.open{display:block}
+  #colpick label{display:flex;gap:7px;align-items:center;padding:2.5px 0;cursor:pointer;color:var(--mut);font-size:12.5px;break-inside:avoid}
+  #colpick label:hover{color:var(--fg)}
+  #colpick label input{accent-color:var(--acc)}
+
+  /* ===== review drawer (in-flow side panel: content shrinks, toolbar stays reachable) ===== */
+  #drawer{display:none;flex-direction:column;flex:0 0 min(680px,50%);min-width:380px;background:var(--panel);border-left:1px solid var(--line2);overflow:hidden}
+  #drawer.open{display:flex}
+  #dhead{padding:14px 18px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+  #dhead .toprow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  #dhead h2{margin:0;font-size:19px}
+  #dhead .inst{color:var(--mut);margin-top:2px;font-size:13px}
+  #dhead .facts{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mut)}
+  #dnav{display:flex;gap:6px;align-items:center;white-space:nowrap}
+  #dnav .pos{color:var(--mut2);font-size:12px;font-variant-numeric:tabular-nums;margin:0 4px}
+  #dbody{flex:1;overflow-y:auto;padding:14px 18px 30px}
+  .sect{margin-bottom:16px}
+  .sect h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut2);margin:0 0 8px;font-weight:700}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:5px 14px;font-size:13px}
+  .kv dt{color:var(--mut)}.kv dd{margin:0;white-space:pre-wrap;word-break:break-word}
+  .bigtext{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:10px 13px;margin-bottom:8px;font-size:13px;white-space:pre-wrap;word-break:break-word}
+  .bigtext .lbl{font-size:11px;color:var(--mut2);display:block;margin-bottom:4px;font-weight:600}
+  .statusrow{display:flex;gap:5px;flex-wrap:wrap}
+  .statusrow button{padding:4px 12px;border-radius:20px;font-size:12px}
+  .trackrow{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .trackrow label{font-size:12px;color:var(--mut)}
+  #dnote{width:100%;min-height:60px;margin-top:10px;resize:vertical}
+  .rawtable{width:100%;font-size:12px;border-collapse:collapse}
+  .rawtable td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:pre-wrap;word-break:break-word;max-width:none;overflow:visible;text-overflow:clip}
+  .rawtable td:first-child{color:var(--mut);white-space:nowrap;vertical-align:top;width:150px}
+  .rawtable td:first-child small{color:var(--mut2);display:block}
+  .copybtn{font-size:11px;padding:2px 9px}
+  .tbox{margin-top:6px;padding:6px 10px;background:#12271c;border-left:3px solid var(--good);border-radius:5px;color:#bfe9d2;white-space:pre-wrap;font-size:12.5px}
+  .tpop{position:absolute;z-index:60;max-width:340px;background:#12271c;border:1px solid var(--good);color:#cdeede;padding:9px 12px;border-radius:var(--r);font-size:12.5px;box-shadow:0 8px 30px rgba(0,0,0,.6);white-space:pre-wrap;cursor:pointer;line-height:1.55}
+  body.tmode #tablewrap td{cursor:help}
+  #kbdhint{position:fixed;bottom:10px;right:14px;z-index:41;color:var(--mut2);font-size:11px;background:var(--panel);border:1px solid var(--line);
+    border-radius:20px;padding:3px 12px;opacity:0;transition:opacity .2s;pointer-events:none}
+  body.dopen #kbdhint{opacity:1}
+  kbd{background:var(--panel3);border:1px solid var(--line2);border-radius:4px;padding:0 5px;font-size:10.5px;font-family:inherit}
+  #empty{padding:60px;text-align:center;color:var(--mut2)}
+  .hl{background:#3a3410;color:#ffe082;border-radius:2px}
+</style>
+</head>
+<body>
+<div id="top">
+  <h1>PhD <em>套磁工作台</em></h1>
+  <div id="dstabs"></div>
+  <div id="sync" title="用 python3 scratchpad/serve_viewer.py 打开可自动保存到磁盘"><span class="dot"></span><span id="synctext">仅浏览器保存</span></div>
+</div>
+<div id="bar">
+  <input id="q" placeholder="搜索：导师 / 学校 / 方向 / 钩子…（空格分词）">
+  <span id="count"></span>
+  <select id="sortsel" title="排序"></select>
+  <div id="viewtoggle"><button id="vlist" class="active">列表</button><button id="vtable">表格</button></div>
+  <button id="colbtn" style="display:none">列 ⚙</button>
+  <button id="copyEmail">复制邮箱</button>
+  <button id="export">导出 CSV</button>
+  <button id="tmode" title="表格模式下点单元格弹出译文">🌐</button>
+  <button id="blockedbtn" title="被屏蔽学校的 PI 默认隐藏；点击临时显示它们">🚫 0</button>
+  <button id="clear">清除筛选</button>
+</div>
+<div id="layout">
+  <div id="side">
+    <div id="sidehead"><span>筛选</span><a id="sideclear">重置</a></div>
+    <div id="filters"></div>
+  </div>
+  <div id="content">
+    <div id="list"></div>
+    <div id="tablewrap" style="display:none"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    <div id="colpick"></div>
+  </div>
+  <div id="drawer">
+  <div id="dhead">
+    <div class="toprow">
+      <div><h2 id="dname"></h2><div class="inst" id="dinst"></div></div>
+      <div id="dnav">
+        <button id="dprev" title="上一个 (k / ↑)">←</button>
+        <span class="pos" id="dpos"></span>
+        <button id="dnext" title="下一个 (j / ↓)">→</button>
+        <button id="dtrans" title="翻译长文本">🌐</button>
+        <button id="dclose" title="关闭 (Esc)">✕</button>
+      </div>
+    </div>
+    <div class="facts" id="dfacts"></div>
+  </div>
+    <div id="dbody"></div>
+  </div>
+</div>
+<div id="kbdhint"><kbd>j</kbd>/<kbd>k</kbd> 或 <kbd>↑</kbd><kbd>↓</kbd> 上下个 · <kbd>1</kbd>-<kbd>5</kbd> 收藏星 · <kbd>0</kbd> 清除 · <kbd>h</kbd> 隐藏 · <kbd>Esc</kbd> 关闭</div>
+<script>
+const EMBEDDED = {"sample_advisors.csv": "institution,advisor,favStars,matchScore,qsCSRank,usTop50,greRequired,region,country,tier,subfield,fundingModel,acceptingHint,active,email,emailSource,labUrl,send_priority,hook,recentPaper,verifyNote,qsCSNote,greNote\nETH Zurich,\"Alice Muster, Professor\",,5,10,,not-required,Europe,Switzerland,match,manipulation,funded-default,recruiting — lab page lists open PhD positions,yes,alice.muster@example.edu,page,https://example.edu/muster-lab,1,Your work on tactile-first grasping under occlusion,Tactile-First Grasping (RA-L 2025),,QS CS&IS 2026,\nETH Zurich,\"Bob Beispiel, Assistant Professor\",,4,10,,not-required,Europe,Switzerland,reach,VLA-robot-learning,funded-default,,yes,bob.beispiel@example.edu,guessed,https://example.edu/beispiel-group,4,Your open-vocabulary manipulation benchmark,OpenManip Benchmark (CoRL 2025),email guessed from institutional pattern — verify,QS CS&IS 2026,\nNational University of Singapore (NUS),\"Carol Contoh, Associate Professor\",,4,8,,not-required,Singapore,Singapore,match,aerial-UAV,funded-default,recruiting for AY2027,yes,carol.contoh@example.edu,page,https://example.edu/contoh-uav,2,Your certified safe corridors for agile flight,Safe Corridor Flight (T-RO 2025),,QS CS&IS 2026,\nNational University of Singapore (NUS),\"David Voorbeeld, Professor\",,3,8,,not-required,Singapore,Singapore,safety,motion-planning-trajopt,funded-default,,yes,,none,https://example.edu/voorbeeld,6,Your sampling-based planners for cluttered scenes,,no public email — contact via lab form,QS CS&IS 2026,\nTechnical University of Munich (TUM),\"Eva Esimerkki, Professor\",,5,26,,not-required,Europe,Germany,match,RL-sim2real,funded-default,openings advertised,yes,eva.esimerkki@example.edu,page,https://example.edu/esimerkki-lab,3,Your sim-to-real curriculum for legged robots,Sim2Real Curriculum (ICRA 2026),,QS CS&IS 2026,\nTechnical University of Munich (TUM),\"Frank Przyklad, Junior Professor\",,3,26,,not-required,Europe,Germany,safety,perception-SLAM-pose,funded-default,,unclear,frank.przyklad@example.edu,guessed,https://example.edu/przyklad,5,Your factor-graph SLAM under degenerate geometry,,recently moved institutions — verify affiliation,QS CS&IS 2026,\n", "schools.csv": "institution,canonicalName,qsCSRank,usTop50,greRequired,region,country,qsCSNote,greNote\nETH Zurich,ETH Zurich,10,,not-required,Europe,Switzerland,QS CS&IS 2026,\nNational University of Singapore (NUS),National University of Singapore,8,,not-required,Singapore,Singapore,QS CS&IS 2026,\nTechnical University of Munich (TUM),Technical University of Munich,26,,not-required,Europe,Germany,QS CS&IS 2026,\n"};
+const TRACKING = {};
+/* ================= CSV parse ================= */
+function parseCSV(text){
+  const rows=[];let i=0,f='',row=[],q=false;
+  text=text.replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+  while(i<text.length){const c=text[i];
+    if(q){ if(c=='"'){ if(text[i+1]=='"'){f+='"';i+=2;continue} q=false;i++;continue} f+=c;i++;continue }
+    if(c=='"'){q=true;i++;continue}
+    if(c==','){row.push(f);f='';i++;continue}
+    if(c=='\n'){row.push(f);rows.push(row);row=[];f='';i++;continue}
+    f+=c;i++;
+  }
+  if(f.length||row.length){row.push(f);rows.push(row)}
+  if(!rows.length)return{cols:[],data:[]};
+  const cols=rows[0];
+  const data=rows.slice(1).filter(r=>r.length>1||((r[0]||'').trim())).map(r=>{const o={};cols.forEach((c,k)=>o[c]=r[k]??'');return o});
+  return{cols,data};
+}
+/* ================= naming ================= */
+// Optional: map csv filenames to short tab labels, e.g. {'my_targets.csv':'主名单'}.
+// Files without an entry show their filename.
+const DS_LABEL={
+  'sample_advisors.csv':'示例名单',
+  'schools.csv':'学校参考表',
+};
+const LABEL={
+  advisor:'导师',institution:'学校',lab:'实验室',region:'地区',country:'国家',tier:'梯度',
+  subfield:'方向',subfields:'方向',wave:'批次',send_priority:'发送优先级',
+  favStars:'收藏',matchScore:'匹配度',
+  qsCSRank:'QS-CS 排名',qsCSNote:'QS 备注',usTop50:'全美前50',greRequired:'GRE',greNote:'GRE 备注',
+  funded:'有资助',fundingModel:'资助模式',fundingNotes:'资助备注',coldEmailYield:'冷邮期望',
+  acceptingStatus:'在招信号',acceptingHint:'在招信号',active:'在职',verified:'已核实',
+  verifyNote:'核实备注',verifyNotes:'核实备注',confidence:'置信度',
+  email:'邮箱',emailSource:'邮箱来源',labUrl:'主页',
+  deadline:'申请截止',applicationDeadline:'申请截止',preContact:'预联系',preContactNorm:'预联系',
+  why_hook:'匹配钩子',hook:'匹配钩子',whyMatch:'匹配理由',
+  recent_signal:'近期信号',recentPaper:'近期论文',representativePapers:'代表论文',
+  canonicalName:'标准校名',
+  _status:'套磁状态',_sentDate:'发送日期',_note:'我的备注',
+};
+const lbl=c=>LABEL[c]||c;
+const STATUSES=[['','未处理'],['shortlist','候选'],['queued','待发'],['sent','已发'],['replied','已回'],['rejected','婉拒'],['noopen','职位不开放'],['skip','不发']];
+const ST_LABEL=Object.fromEntries(STATUSES);
+/* ================= tracking store (ratings + outreach) ================= */
+/* tracking: key -> {favStars,matchScore,status,sentDate,note,updatedAt} */
+let tracking={};
+function mergeTracking(other){
+  for(const [k,v] of Object.entries(other||{})){
+    if(!tracking[k]||(v.updatedAt||0)>(tracking[k].updatedAt||0)) tracking[k]=v;
+  }
+}
+mergeTracking(TRACKING); // embedded at build time from data/tracking.json
+try{ // migrate old v1 ratings (stars only), oldest priority
+  const v1=JSON.parse(localStorage.getItem('phd_ratings_v1')||'{}');
+  const conv={};for(const[k,v]of Object.entries(v1))conv[k]={...v,updatedAt:1};
+  mergeTracking(conv);
+}catch(e){}
+try{ mergeTracking(JSON.parse(localStorage.getItem('phd_tracking_v2')||'{}')); }catch(e){}
+function saveLocal(){ try{localStorage.setItem('phd_tracking_v2',JSON.stringify(tracking));}catch(e){} }
+/* server sync (only when served via scratchpad/serve_viewer.py) */
+let serverOn=false;
+function updateSyncDot(){const s=document.getElementById('sync');s.classList.toggle('on',serverOn);
+  document.getElementById('synctext').textContent=serverOn?'已连接·自动保存到磁盘':'仅浏览器保存';}
+function debounce(fn,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)}}
+const pushServer=debounce(()=>{ if(!serverOn)return;
+  fetch('/api/tracking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(tracking)})
+    .catch(()=>{serverOn=false;updateSyncDot()});
+},500);
+async function initServer(){
+  if(!/^https?:$/.test(location.protocol))return;
+  try{
+    const r=await fetch('/api/tracking',{cache:'no-store'});
+    if(!r.ok)throw 0;
+    mergeTracking(await r.json());
+    serverOn=true; saveLocal();
+    fetch('/api/tracking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(tracking)}).catch(()=>{});
+    Object.values(DS).forEach(applyTracking); buildFacets(); render(); if(sel)openDrawer(sel,false);
+  }catch(e){}
+  updateSyncDot();
+}
+function normName(s){ return (s||'').split(',')[0].trim().toLowerCase(); }
+function normInst(s){ return (s||'').replace(/\s*\([^)]*\)\s*/g,' ').replace(/\s+/g,' ').trim().toLowerCase(); }
+function rowKey(r){
+  const a=normName(r.advisor||r.PI||''), i=normInst(r.institution||'');
+  return (a||i) ? a+'@@'+i : null;
+}
+function setTrack(key,patch){
+  if(!key)return;
+  tracking[key]={...(tracking[key]||{}),...patch,updatedAt:Date.now()};
+  // drop null/empty fields so the store stays clean
+  for(const f of ['favStars','matchScore','status','sentDate','note'])
+    if(tracking[key][f]==null||tracking[key][f]==='')delete tracking[key][f];
+  if(Object.keys(tracking[key]).length<=1)delete tracking[key];
+  saveLocal(); pushServer();
+  Object.values(DS).forEach(applyTracking);
+}
+function applyTracking(ds){
+  const hasMatch=ds.rawCols.includes('matchScore'),hasFav=ds.rawCols.includes('favStars');
+  ds.data.forEach(r=>{
+    if(hasMatch&&r._baseMatchScore===undefined)r._baseMatchScore=r.matchScore;
+    if(hasFav&&r._origFav===undefined)r._origFav=r.favStars;
+    const key=rowKey(r);
+    if(!key){r._status='';r._sentDate='';r._note='';return;}
+    const t=tracking[key]||{};
+    if(hasFav)r.favStars=t.favStars!=null?String(t.favStars):r._origFav;
+    if(hasMatch)r.matchScore=t.matchScore!=null?String(t.matchScore):r._baseMatchScore;
+    r._status=t.status||'';r._sentDate=t.sentDate||'';r._note=t.note||'';r._hidden=!!t.hidden;
+  });
+}
+/* ================= datasets ================= */
+const DS={};
+for(const [n,t] of Object.entries(EMBEDDED)){
+  const p=parseCSV(t);
+  DS[n]={cols:p.cols,rawCols:[...p.cols],data:p.data};
+  if(p.cols.includes('advisor')){DS[n].cols=[...p.cols,'_status','_sentDate','_note'];}
+  applyTracking(DS[n]);
+}
+/* ---- school blocklist: tracking entries `school::<canonical>` {blocked,updatedAt}.
+   Stored by canonicalName so blocking one school hides every raw institution
+   variant (e.g. all six "University of Toronto ..." strings). Unblock writes
+   blocked:false (tombstone, not delete) so the merge-by-updatedAt survives
+   rebuilds that embed an older blocked:true. ---- */
+const CANON={};
+(function(){
+  const s=DS['schools.csv'];if(!s)return;
+  s.data.forEach(r=>{CANON[normInst(r.institution)]=normInst(r.canonicalName||r.institution);});
+})();
+function canonOf(inst){const n=normInst(inst);return CANON[n]||n;}
+function isBlockedInst(inst){const t=tracking['school::'+canonOf(inst)];return!!(t&&t.blocked);}
+function blockedCount(){return Object.keys(tracking).filter(k=>k.startsWith('school::')&&tracking[k].blocked).length;}
+/* per-PI hide: {hidden:true} on the PI's own tracking entry; un-hide writes
+   hidden:false (tombstone, same rebuild-survival logic as school blocks) */
+function hiddenCount(){return Object.entries(tracking).filter(([k,v])=>!k.startsWith('school::')&&v.hidden).length;}
+function toggleHide(r){
+  const key=rowKey(r);if(!key)return;
+  setTrack(key,{hidden:!(tracking[key]&&tracking[key].hidden)});
+  renderDatasets();buildFacets();render();if(sel)openDrawer(sel,false);
+}
+function effectiveTotal(ds){
+  if(!blockedCount()&&!hiddenCount())return ds.data.length;
+  return ds.data.filter(r=>!isBlockedInst(r.institution)&&!r._hidden).length;
+}
+function toggleBlock(inst){
+  const key='school::'+canonOf(inst);
+  const cur=!!(tracking[key]&&tracking[key].blocked);
+  tracking[key]={blocked:!cur,updatedAt:Date.now()};
+  saveLocal();pushServer();
+  renderDatasets();buildFacets();render();if(sel)openDrawer(sel,false);
+}
+let showBlocked=false;
+let cur=null,sortCol=null,sortDir=1,sel=null,view='list',listSort='auto';
+const active={};
+const FACET_MAX=30;
+const FACET_PREF=['_status','favStars','matchScore','tier','region','usTop50','greRequired','subfield','subfields','wave','country','funded','coldEmailYield','emailSource','active','acceptingHint','preContact','verified','confidence'];
+const $=s=>document.querySelector(s),el=(t,p={})=>Object.assign(document.createElement(t),p);
+function pickDefault(){
+  const order=TAB_ORDER; // put your primary dataset first
+  for(const o of order)if(DS[o])return o;
+  return Object.keys(DS)[0];
+}
+const FOCUS_REGIONS=['US','Europe','UK','Singapore','HongKong'];
+function applyDefaultRegionFocus(){
+  if(!DS[cur].cols.includes('region'))return;
+  const avail=new Set(distinct('region').map(([v])=>v));
+  const present=FOCUS_REGIONS.filter(v=>avail.has(v));
+  if(present.length)active['region']=new Set(present);
+}
+// Tab display order; unlisted datasets follow alphabetically.
+const TAB_ORDER=['sample_advisors.csv','schools.csv'];
+function renderDatasets(){
+  const c=$('#dstabs');c.innerHTML='';
+  const names=Object.keys(DS).sort((a,b)=>{const ia=TAB_ORDER.indexOf(a),ib=TAB_ORDER.indexOf(b);return(ia<0?99:ia)-(ib<0?99:ib)});
+  names.map(n=>[n,DS[n]]).forEach(([n,d])=>{
+    const b=el('button',{className:'dstab'+(n===cur?' active':'')});
+    b.innerHTML=`${DS_LABEL[n]||n.replace(/\.csv$/,'')}<small>${effectiveTotal(d)}</small>`;
+    b.title=n;
+    b.onclick=()=>{cur=n;sortCol=null;sel=null;showBlocked=false;closeDrawer();for(const k in active)delete active[k];applyDefaultRegionFocus();build()};
+    c.appendChild(b);
+  });
+}
+function distinct(col){const m=new Map();DS[cur].data.forEach(r=>{const v=(r[col]||'').trim()||'∅';m.set(v,(m.get(v)||0)+1)});return[...m.entries()].sort((a,b)=>b[1]-a[1])}
+function buildFacets(){
+  const c=$('#filters');c.innerHTML='';
+  const cols=DS[cur].cols.filter(c=>c!=='_sentDate'&&c!=='_note');
+  const facetCols=cols.filter(col=>{const d=distinct(col);return d.length>1&&d.length<=FACET_MAX});
+  facetCols.sort((a,b)=>{const ia=FACET_PREF.indexOf(a),ib=FACET_PREF.indexOf(b);return(ia<0?99:ia)-(ib<0?99:ib)});
+  facetCols.forEach(col=>{
+    const d=distinct(col);
+    const det=el('details',{className:'facet'});
+    if(FACET_PREF.indexOf(col)>=0&&FACET_PREF.indexOf(col)<7)det.open=true;
+    const sum=el('summary');sum.innerHTML=`<span>${lbl(col)}</span><span class="cnt">${d.length}</span>`;det.appendChild(sum);
+    const opts=el('div',{className:'opts'});
+    d.forEach(([v,n])=>{
+      const lab=el('label');const cb=el('input',{type:'checkbox'});
+      cb.checked=active[col]&&active[col].has(v);
+      cb.onchange=()=>{active[col]=active[col]||new Set();cb.checked?active[col].add(v):active[col].delete(v);if(!active[col].size)delete active[col];render()};
+      lab.appendChild(cb);
+      lab.appendChild(el('span',{textContent:col==='_status'?(v==='∅'?'未处理':(ST_LABEL[v]||v)):v}));
+      lab.appendChild(el('span',{className:'cnt',textContent:n}));
+      opts.appendChild(lab);
+    });
+    det.appendChild(opts);c.appendChild(det);
+  });
+}
+/* ================= filtering & sorting ================= */
+function qsNum(v){const m=/(\d+)/.exec(v||'');return m?+m[1]:9999}
+function filtered(){
+  let rows=DS[cur].data;
+  // blocked schools and individually hidden PIs are fully hidden by default;
+  // the toolbar 🚫 toggle reveals them (dimmed) for un-blocking/un-hiding
+  if(!showBlocked){
+    if(blockedCount())rows=rows.filter(r=>!isBlockedInst(r.institution));
+    if(hiddenCount())rows=rows.filter(r=>!r._hidden);
+  }
+  for(const[col,set]of Object.entries(active))rows=rows.filter(r=>set.has((r[col]||'').trim()||'∅'));
+  const q=$('#q').value.trim().toLowerCase();
+  if(q){const terms=q.split(/\s+/);rows=rows.filter(r=>{const blob=Object.values(r).join(' ').toLowerCase();return terms.every(t=>blob.includes(t))})}
+  if(view==='table'&&sortCol){
+    rows=[...rows].sort((a,b)=>{const x=(a[sortCol]||''),y=(b[sortCol]||'');const nx=parseFloat(x),ny=parseFloat(y);let r;if(!isNaN(nx)&&!isNaN(ny))r=nx-ny;else r=x.localeCompare(y);return r*sortDir});
+  }else if(view==='list'){
+    const s=listSort,cols=DS[cur].rawCols;
+    if(s==='auto'){
+      if(cols.includes('send_priority'))rows=[...rows].sort((a,b)=>(parseFloat(a.send_priority)||1e9)-(parseFloat(b.send_priority)||1e9));
+      else if(cols.includes('matchScore'))rows=[...rows].sort((a,b)=>(parseFloat(b.matchScore)||0)-(parseFloat(a.matchScore)||0));
+    }
+    else if(s==='matchScore'||s==='favStars')rows=[...rows].sort((a,b)=>(parseFloat(b[s])||0)-(parseFloat(a[s])||0));
+    else if(s==='qs')rows=[...rows].sort((a,b)=>qsNum(a.qsCSRank)-qsNum(b.qsCSRank));
+    else if(s==='advisor'||s==='institution')rows=[...rows].sort((a,b)=>(a[s]||'').localeCompare(b[s]||''));
+  }
+  return rows;
+}
+/* ================= stars ================= */
+function starsHTML(field,r,size){
+  const val=parseInt(r[field],10)||0;let s='';
+  for(let i=1;i<=5;i++)s+=`<i class="star ${size||''}${i<=val?' on':''}" data-field="${field}" data-v="${i}">${i<=val?'★':'☆'}</i>`;
+  return `<span class="stars">${s}</span>`;
+}
+function clickStar(se,r){
+  const field=se.dataset.field,val=+se.dataset.v,key=rowKey(r);
+  const curEff=parseInt(r[field],10)||0;
+  // toggle off if clicking the currently-set star (favStars -> unrated; matchScore -> computed baseline)
+  setTrack(key,{[field]:curEff===val?null:val});
+  buildFacets();render();if(sel)openDrawer(sel,false);
+}
+/* ================= list view ================= */
+function firstOf(r,names){for(const n of names){if((r[n]||'').trim())return r[n].trim()}return''}
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function renderList(rows){
+  const c=$('#list');c.innerHTML='';
+  if(!rows.length){c.innerHTML='<div id="empty">没有匹配的行 — 试试放宽筛选</div>';return}
+  const frag=document.createDocumentFragment();
+  const isSchool=!DS[cur].rawCols.includes('advisor');
+  rows.forEach(r=>{
+    const blocked=isBlockedInst(r.institution);
+    const d=el('div',{className:'card'+(sel===r?' sel':'')+((blocked||r._hidden)?' blocked':'')});
+    if(isSchool){
+      d.innerHTML=`<div class="who"><b>${esc(r.canonicalName||r.institution)}</b>
+        <div class="inst">${esc(r.institution)}</div>
+        <div class="meta"><span class="chip">${esc(r.region||'')}</span><span class="chip">${esc(r.country||'')}</span></div></div>
+        <div class="hook">QS-CS ${esc(r.qsCSRank||'?')} · GRE ${esc(r.greRequired||'?')}${r.usTop50==='yes'?' · US Top50':''}</div>
+        <div class="right"><button class="blockbtn${blocked?' on':''}">${blocked?'已屏蔽 · 恢复':'🚫 屏蔽'}</button></div>`;
+    }else{
+      const hook=firstOf(r,['hook','why_hook','whyMatch']);
+      const tier=r.tier?`<span class="pill t-${esc(r.tier)}">${esc(r.tier)}</span>`:'';
+      const sub=firstOf(r,['subfield','subfields']);
+      const qs=r.qsCSRank&&!/N\/A|unknown/i.test(r.qsCSRank)?`<span class="chip">QS ${esc(r.qsCSRank)}</span>`:'';
+      const st=r._status?`<span class="badge st-${esc(r._status)}">${ST_LABEL[r._status]||r._status}</span>`:'';
+      const hasEmail=(r.email||'').includes('@');
+      const lab=(r.labUrl||'').startsWith('http')?`<a href="${esc(r.labUrl)}" target="_blank">主页 ↗</a>`:'';
+      d.innerHTML=`<div class="who"><b>${esc((r.advisor||'').split(',')[0])}</b>
+          <div class="inst">${esc(r.institution)}${r.region?' · '+esc(r.region):''}</div>
+          <div class="meta">${tier}${sub?`<span class="chip">${esc(sub)}</span>`:''}${qs}</div></div>
+        <div class="hook">${esc(hook)}</div>
+        <div class="right">${starsHTML('favStars',r)}${st}<span>${lab}${lab&&hasEmail?' · ':''}<span class="em ${hasEmail?'has':''}">${hasEmail?'✉':'✉ 无邮箱'}</span> <button class="blockbtn hidebtn${r._hidden?' on':''}" title="隐藏这张卡片（🚫 开关可显示回来）">${r._hidden?'已隐藏 · 恢复':'✕'}</button></span></div>`;
+    }
+    d.onclick=e=>{
+      const se=e.target.closest('.star');
+      if(se){e.stopPropagation();clickStar(se,r);return}
+      const hb=e.target.closest('.hidebtn');
+      if(hb){e.stopPropagation();toggleHide(r);return}
+      if(e.target.closest('.blockbtn')){e.stopPropagation();toggleBlock(r.institution);return}
+      if(e.target.tagName==='A')return;
+      if(window.getSelection&&window.getSelection().toString())return;
+      sel=r;openDrawer(r,true);render();
+    };
+    frag.appendChild(d);
+  });
+  c.appendChild(frag);
+}
+/* ================= table view ================= */
+let colPrefs={};
+try{colPrefs=JSON.parse(localStorage.getItem('phd_cols_v2')||'{}')}catch(e){}
+const DEFAULT_COLS=['advisor','institution','favStars','matchScore','_status','tier','region','subfield','subfields','qsCSRank','email','acceptingHint','acceptingStatus','hook','why_hook'];
+function visibleCols(){
+  const all=DS[cur].cols;
+  if(colPrefs[cur])return all.filter(c=>colPrefs[cur].includes(c));
+  return all.filter(c=>DEFAULT_COLS.includes(c));
+}
+function buildColPick(){
+  const c=$('#colpick');c.innerHTML='';
+  const vis=new Set(visibleCols());
+  DS[cur].cols.forEach(col=>{
+    const lab=el('label');const cb=el('input',{type:'checkbox'});cb.checked=vis.has(col);
+    cb.onchange=()=>{
+      const now=new Set(visibleCols());cb.checked?now.add(col):now.delete(col);
+      colPrefs[cur]=DS[cur].cols.filter(x=>now.has(x));
+      localStorage.setItem('phd_cols_v2',JSON.stringify(colPrefs));render();
+    };
+    lab.appendChild(cb);lab.appendChild(el('span',{textContent:lbl(col)+(LABEL[col]?` (${col})`:'')}));
+    c.appendChild(lab);
+  });
+}
+function cell(col,v,r){
+  if((col==='favStars'||col==='matchScore')&&r)return starsHTML(col,r);
+  if(col==='_status')return v?`<span class="badge st-${v}">${ST_LABEL[v]||v}</span>`:'';
+  if(/email/i.test(col)&&!/source/i.test(col)&&v&&v.includes('@'))return`<a href="mailto:${v}">${v}</a>`;
+  if(/url/i.test(col)&&v&&v.startsWith('http'))return`<a href="${v}" target="_blank">↗ link</a>`;
+  if(col==='tier'&&['reach','match','safety'].includes(v))return`<span class="pill t-${v}">${v}</span>`;
+  if(['funded','active','emailSource'].includes(col)){return`<span class="y-${v}">${v}</span>`}
+  return esc(v);
+}
+function renderTable(rows){
+  const cols=visibleCols();
+  $('#thead').innerHTML='<tr>'+cols.map(c=>`<th data-c="${c}" title="${c}">${lbl(c)}${sortCol===c?` <span class="ar">${sortDir>0?'▲':'▼'}</span>`:''}</th>`).join('')+'</tr>';
+  $('#thead').querySelectorAll('th').forEach(th=>th.onclick=()=>{const c=th.dataset.c;if(sortCol===c)sortDir*=-1;else{sortCol=c;sortDir=1}render()});
+  const tb=$('#tbody');tb.innerHTML='';
+  const frag=document.createDocumentFragment();
+  rows.forEach(r=>{
+    const tr=el('tr');if(sel===r)tr.className='sel';
+    tr.innerHTML=cols.map(c=>`<td title="${(r[c]||'').replace(/"/g,'&quot;')}">${cell(c,r[c]||'',r)}</td>`).join('');
+    tr.onclick=e=>{
+      const se=e.target.closest('.star');
+      if(se){e.stopPropagation();clickStar(se,r);return}
+      if(e.target.tagName==='A')return;
+      if(window.getSelection&&window.getSelection().toString())return; // keep: don't blow away a text selection/copy attempt
+      if(transMode&&e.target.tagName==='TD'){transPopup(e.target.getAttribute('title')||e.target.textContent,e);return}
+      sel=r;openDrawer(r,true);render();
+    };
+    frag.appendChild(tr);
+  });
+  tb.appendChild(frag);
+}
+function render(){
+  const rows=filtered();
+  window._rows=rows;
+  if(view==='list'){renderList(rows)}else{renderTable(rows)}
+  $('#count').textContent=`${rows.length} / ${showBlocked?DS[cur].data.length:effectiveTotal(DS[cur])}`;
+  const bb=$('#blockedbtn'),nb=blockedCount(),nh=hiddenCount();
+  bb.textContent=`🚫 ${nb}校${nh?` ${nh}人`:''}${showBlocked?' 显示中·点击隐藏':''}`;
+  bb.classList.toggle('active',showBlocked);
+}
+/* ================= review drawer ================= */
+function openDrawer(r,scroll){
+  sel=r;
+  const dr=$('#drawer');dr.classList.add('open');document.body.classList.add('dopen');
+  const rows=window._rows||[];const idx=rows.indexOf(r);
+  $('#dpos').textContent=idx>=0?`${idx+1} / ${rows.length}`:'';
+  const isSchool=!DS[cur].rawCols.includes('advisor');
+  $('#dname').textContent=isSchool?(r.canonicalName||r.institution):(r.advisor||Object.values(r)[0]);
+  $('#dinst').textContent=isSchool?r.institution:(r.institution||'');
+  // facts strip
+  const facts=[];
+  if(r.region)facts.push(esc(r.region)+(r.country&&r.country!==r.region?' · '+esc(r.country):''));
+  if(r.qsCSRank)facts.push('QS-CS '+esc(r.qsCSRank));
+  if(r.usTop50==='yes')facts.push('US Top50');
+  if(r.greRequired)facts.push('GRE: '+esc(r.greRequired));
+  if(r.tier)facts.push(`<span class="pill t-${esc(r.tier)}">${esc(r.tier)}</span>`);
+  const links=[];
+  if((r.labUrl||'').startsWith('http'))links.push(`<a href="${r.labUrl}" target="_blank">主页 ↗</a>`);
+  if((r.email||'').includes('@'))links.push(`<a href="mailto:${r.email}">${esc(r.email)}</a> <button class="copybtn" onclick="navigator.clipboard.writeText('${r.email}');this.textContent='✓';setTimeout(()=>this.textContent='复制',900)">复制</button>`);
+  if(r.institution){
+    const bl=isBlockedInst(r.institution);
+    links.push(`<button id="dblock" class="blockbtn${bl?' on':''}">${bl?'已屏蔽此校 · 恢复':'🚫 屏蔽此校'}</button>`);
+  }
+  if(!isSchool){
+    links.push(`<button id="dhide" class="blockbtn${r._hidden?' on':''}" title="快捷键 h">${r._hidden?'已隐藏 · 恢复':'✕ 隐藏卡片'}</button>`);
+  }
+  $('#dfacts').innerHTML=facts.map(f=>`<span class="chip">${f}</span>`).join('')+' '+links.join(' &nbsp; ');
+  const dblock=$('#dblock');if(dblock)dblock.onclick=()=>toggleBlock(r.institution);
+  const dhide=$('#dhide');if(dhide)dhide.onclick=()=>toggleHide(r);
+  // body
+  const b=$('#dbody');b.innerHTML='';
+  const key=rowKey(r);
+  if(!isSchool){
+    // -- rating
+    const s1=el('div',{className:'sect'});
+    s1.innerHTML=`<h3>评分</h3>
+      <div style="display:flex;gap:26px;align-items:center">
+        <span><span class="starlabel">收藏</span>${starsHTML('favStars',r,'lg')}</span>
+        ${DS[cur].rawCols.includes('matchScore')?`<span><span class="starlabel">匹配度</span>${starsHTML('matchScore',r,'lg')}</span>`:''}
+      </div>`;
+    b.appendChild(s1);
+    // -- outreach tracking
+    const s2=el('div',{className:'sect'});
+    const stBtns=STATUSES.map(([v,l])=>`<button data-st="${v}" class="${r._status===v?'active':''}">${l}</button>`).join('');
+    s2.innerHTML=`<h3>套磁跟踪</h3>
+      <div class="statusrow">${stBtns}</div>
+      <div class="trackrow"><label>发送日期 <input type="date" id="dsent" value="${esc(r._sentDate)}"></label></div>
+      <textarea id="dnote" placeholder="备注：邮件要点 / 回复内容 / 下一步…">${esc(r._note)}</textarea>`;
+    b.appendChild(s2);
+    s2.querySelectorAll('.statusrow button').forEach(btn=>btn.onclick=()=>{
+      const v=btn.dataset.st;
+      setTrack(key,{status:v||null});
+      buildFacets();render();openDrawer(sel,false);
+    });
+    s2.querySelector('#dsent').onchange=e=>{setTrack(key,{sentDate:e.target.value||null});render()};
+    const noteEl=s2.querySelector('#dnote');
+    noteEl.oninput=debounce(()=>{setTrack(key,{note:noteEl.value||null})},400);
+    // -- fit
+    const fit=[
+      ['匹配钩子',firstOf(r,['hook','why_hook','whyMatch'])],
+      ['近期论文/信号',firstOf(r,['recentPaper','recent_signal'])],
+      ['代表论文',r.representativePapers||''],
+    ].filter(([,v])=>v);
+    if(fit.length){
+      const s3=el('div',{className:'sect'});s3.innerHTML='<h3>匹配理由</h3>';
+      fit.forEach(([l,v])=>{const d=el('div',{className:'bigtext'});d.innerHTML=`<span class="lbl">${l}</span>`;d.appendChild(document.createTextNode(v));d.dataset.raw=v;s3.appendChild(d)});
+      b.appendChild(s3);
+    }
+    // -- status facts
+    const kvs=[
+      ['资助',firstOf(r,['fundingModel','fundingNotes'])],['在招信号',firstOf(r,['acceptingHint','acceptingStatus'])],
+      ['在职',r.active||''],['邮箱来源',r.emailSource||''],['申请截止',firstOf(r,['deadline','applicationDeadline'])],
+      ['预联系',firstOf(r,['preContact','preContactNorm'])],['核实备注',firstOf(r,['verifyNote','verifyNotes'])],
+      ['置信度',r.confidence||''],['冷邮期望',r.coldEmailYield||''],['批次',r.wave||''],['GRE 备注',r.greNote||''],
+    ].filter(([,v])=>v);
+    if(kvs.length){
+      const s4=el('div',{className:'sect'});s4.innerHTML='<h3>申请情报</h3>';
+      const dl=el('dl',{className:'kv'});
+      kvs.forEach(([l,v])=>{dl.appendChild(el('dt',{textContent:l}));const dd=el('dd',{textContent:v});dd.dataset.raw=v;dl.appendChild(dd)});
+      s4.appendChild(dl);b.appendChild(s4);
+    }
+  }
+  // -- raw fields (collapsed)
+  const s5=el('details',{className:'sect'});
+  s5.innerHTML=`<summary style="cursor:pointer;color:var(--mut2);font-size:12px">全部原始字段 (${DS[cur].rawCols.length})</summary>`;
+  const tbl=el('table',{className:'rawtable'});
+  DS[cur].rawCols.forEach(c=>{
+    const tr=el('tr');
+    tr.innerHTML=`<td>${lbl(c)}<small>${c}</small></td>`;
+    const td=el('td');
+    const v=r[c]||'';
+    if(/url/i.test(c)&&v.startsWith('http'))td.innerHTML=`<a href="${v}" target="_blank">${esc(v)}</a>`;
+    else td.textContent=v;
+    tr.appendChild(td);tbl.appendChild(tr);
+  });
+  s5.appendChild(tbl);b.appendChild(s5);
+  if(scroll!==false)b.scrollTop=0;
+}
+function closeDrawer(){$('#drawer').classList.remove('open');document.body.classList.remove('dopen');sel=null;}
+$('#dclose').onclick=()=>{closeDrawer();render()};
+function nav(dir){
+  const rows=window._rows||[];if(!rows.length)return;
+  let idx=rows.indexOf(sel);idx=idx<0?0:idx+dir;
+  if(idx<0||idx>=rows.length)return;
+  sel=rows[idx];openDrawer(sel,true);render();
+  // keep selected card in view
+  const selEl=document.querySelector('.card.sel, tr.sel');
+  if(selEl)selEl.scrollIntoView({block:'nearest'});
+}
+$('#dprev').onclick=()=>nav(-1);
+$('#dnext').onclick=()=>nav(1);
+$('#dbody').addEventListener('click',e=>{
+  const se=e.target.closest('.star');
+  if(se&&sel){e.stopPropagation();clickStar(se,sel);}
+});
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){
+    if(e.key==='Escape')document.activeElement.blur(); // Esc in a field: blur first; next Esc closes drawer
+    return;
+  }
+  if(!$('#drawer').classList.contains('open')){
+    if(e.key==='Escape'&&popup){popup.remove();popup=null}
+    return;
+  }
+  if(e.key==='Escape'){if(popup){popup.remove();popup=null;return}closeDrawer();render();return}
+  if(e.key==='j'||e.key==='ArrowDown'){e.preventDefault();nav(1);return}
+  if(e.key==='k'||e.key==='ArrowUp'){e.preventDefault();nav(-1);return}
+  if(/^[1-5]$/.test(e.key)&&sel&&DS[cur].rawCols.includes('favStars')){
+    const v=+e.key,key=rowKey(sel);
+    setTrack(key,{favStars:(parseInt(sel.favStars,10)||0)===v?null:v});
+    buildFacets();render();openDrawer(sel,false);return;
+  }
+  if(e.key==='0'&&sel){setTrack(rowKey(sel),{favStars:null});buildFacets();render();openDrawer(sel,false);return}
+  if(e.key==='h'&&sel&&DS[cur].rawCols.includes('advisor')){
+    // hide current PI, advance to the next visible one
+    const idx=(window._rows||[]).indexOf(sel);
+    toggleHide(sel);
+    const nrows=window._rows||[];
+    if(!showBlocked&&nrows.length){sel=nrows[Math.min(Math.max(idx,0),nrows.length-1)];openDrawer(sel,true);render();}
+  }
+});
+/* ================= translate ================= */
+const tcache={};
+const hasCJK=s=>/[一-鿿]/.test(s);
+function chunk(s,n){const out=[];let cur='';s.split(/(?<=[.!?。！？;；\n])/).forEach(p=>{if((cur+p).length>n){if(cur)out.push(cur);cur=p}else cur+=p});if(cur)out.push(cur);return out.length?out:[s]}
+async function mymemory(text,pair){const u='https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair='+pair;const r=await fetch(u);const j=await r.json();if(j.responseStatus&&j.responseStatus!=200)throw new Error('mm');return j.responseData.translatedText}
+async function gtx(text,tl){const u='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+tl+'&dt=t&q='+encodeURIComponent(text);const r=await fetch(u);const j=await r.json();return j[0].map(x=>x[0]).join('')}
+async function translate(text){
+  text=(text||'').trim();if(!text)return'';
+  if(tcache[text])return tcache[text];
+  const cjk=hasCJK(text);const tl=cjk?'en':'zh-CN';const pair=cjk?'zh-CN|en':'en|zh-CN';
+  let out='';
+  try{const parts=chunk(text,450);const res=[];for(const p of parts)res.push(await mymemory(p,pair));out=res.join('')}
+  catch(e){try{out=await gtx(text,tl)}catch(e2){return'⚠ 翻译失败（需联网，或接口限流）'}}
+  tcache[text]=out;return out;
+}
+$('#dtrans').onclick=async()=>{
+  const btn=$('#dtrans');btn.textContent='…';btn.disabled=true;
+  for(const dd of $('#dbody').querySelectorAll('[data-raw]')){
+    if(dd.querySelector('.tbox'))continue;
+    const raw=(dd.dataset.raw||'').trim();if(!raw||/^https?:/.test(raw)||raw.includes('@'))continue;
+    if(!hasCJK(raw)&&raw.length<3)continue;
+    const t=await translate(raw);dd.appendChild(el('div',{className:'tbox',textContent:t}));
+  }
+  btn.textContent='🌐';btn.disabled=false;
+};
+let transMode=false,popup=null;
+$('#tmode').onclick=()=>{transMode=!transMode;$('#tmode').classList.toggle('active',transMode);document.body.classList.toggle('tmode',transMode)};
+async function transPopup(text,e){
+  if(popup)popup.remove();
+  popup=el('div',{className:'tpop',textContent:'翻译中…'});document.body.appendChild(popup);
+  popup.style.left=Math.min(e.pageX,window.innerWidth-360)+'px';popup.style.top=(e.pageY+14)+'px';
+  popup.onclick=()=>{popup.remove();popup=null};
+  const t=await translate(text);if(popup)popup.textContent=t;
+}
+/* ================= toolbar ================= */
+$('#q').oninput=render;
+$('#blockedbtn').onclick=()=>{showBlocked=!showBlocked;render()};
+function clearFilters(){for(const k in active)delete active[k];$('#q').value='';buildFacets();render()}
+$('#clear').onclick=clearFilters;
+$('#sideclear').onclick=clearFilters;
+$('#vlist').onclick=()=>{view='list';$('#vlist').classList.add('active');$('#vtable').classList.remove('active');
+  $('#list').style.display='';$('#tablewrap').style.display='none';$('#colbtn').style.display='none';$('#colpick').classList.remove('open');render()};
+$('#vtable').onclick=()=>{view='table';$('#vtable').classList.add('active');$('#vlist').classList.remove('active');
+  $('#list').style.display='none';$('#tablewrap').style.display='';$('#colbtn').style.display='';buildColPick();render()};
+$('#colbtn').onclick=e=>{e.stopPropagation();$('#colpick').classList.toggle('open')};
+document.addEventListener('click',e=>{if(!e.target.closest('#colpick')&&!e.target.closest('#colbtn'))$('#colpick').classList.remove('open')});
+function buildSortSel(){
+  const s=$('#sortsel');s.innerHTML='';
+  const opts=[['auto','推荐排序'],['matchScore','按匹配度'],['favStars','按收藏'],['qs','按QS排名'],['advisor','导师 A-Z'],['institution','学校 A-Z']];
+  opts.forEach(([v,l])=>{if(v==='matchScore'&&!DS[cur].rawCols.includes('matchScore'))return;
+    if(v==='advisor'&&!DS[cur].rawCols.includes('advisor'))return;
+    s.appendChild(el('option',{value:v,textContent:l}))});
+  s.value=listSort='auto';
+  s.onchange=()=>{listSort=s.value;render()};
+}
+$('#copyEmail').onclick=()=>{
+  const em=[...new Set(filtered().map(r=>{for(const k in r)if(/email/i.test(k)&&!/source/i.test(k)&&(r[k]||'').includes('@'))return r[k];return''}).filter(Boolean))];
+  navigator.clipboard.writeText(em.join(', '));
+  $('#copyEmail').textContent=`已复制 ${em.length}`;setTimeout(()=>$('#copyEmail').textContent='复制邮箱',1500);
+};
+$('#export').onclick=()=>{
+  const cols=[...DS[cur].rawCols];
+  if(DS[cur].rawCols.includes('advisor'))cols.push('_status','_sentDate','_note');
+  const rows=filtered();
+  const escv=v=>{v=v??'';return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const header=cols.map(c=>c.startsWith('_')?{_status:'outreachStatus',_sentDate:'sentDate',_note:'myNote'}[c]:c);
+  const csv=[header.join(',')].concat(rows.map(r=>cols.map(c=>escv(r[c])).join(','))).join('\n');
+  const b=new Blob([csv],{type:'text/csv'});
+  const a=el('a',{href:URL.createObjectURL(b),download:cur.replace(/\.csv$/,'')+'_filtered.csv'});a.click();
+};
+/* ================= boot ================= */
+function build(){renderDatasets();buildFacets();buildSortSel();buildColPick();render()}
+cur=pickDefault();applyDefaultRegionFocus();build();initServer();
+</script>
+</body>
+</html>
